@@ -2,9 +2,9 @@
   "manifestVersion": 2,
   "id": "kimetsu-dream-skins",
   "name": "鬼灭之刃 · Dream Skins for Orca",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MIT",
-  "description": "Demon Slayer (鬼灭之刃) 2.5K wallpapers & 1080p seamless looping katana-aura video skins for Orca with a 1-click sidebar gallery, status bar switcher, high-contrast Chat/Terminal themes, and breathing-style file icons.",
+  "description": "Demon Slayer (鬼灭之刃) 2.5K wallpapers & 1080p seamless looping katana-aura video skins for Orca with a 1-click sidebar gallery, per-workspace auto-skinning, status bar switcher, high-contrast Chat/Terminal themes, and breathing-style file icons.",
   "icon": "images/icon.png",
   "cover": {
     "path": "images/cover.jpg",
@@ -31,7 +31,8 @@
   "pluginApi": 1,
   "main": "worker.mjs",
   "capabilities": [
-    { "kind": "storage:own" }
+    { "kind": "storage:own" },
+    { "kind": "workspace:read" }
   ],
   "contributes": {
     "panels": [
@@ -40,6 +41,11 @@
         "title": "鬼灭皮肤",
         "icon": "layers",
         "entry": "panel/index.html"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
       }
     ],
     "commands": [
@@ -51,6 +57,11 @@
       {
         "id": "kimetsu-skins.next",
         "title": "鬼灭皮肤: 一键切换下一套皮肤",
+        "when": "global"
+      },
+      {
+        "id": "kimetsu-skins.bind-workspace",
+        "title": "鬼灭皮肤: 将当前皮肤绑定到当前工作区",
         "when": "global"
       },
       {

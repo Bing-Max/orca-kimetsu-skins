@@ -18,6 +18,8 @@ function resolveActiveSlotDir() {
 const ACTIVE_SLOT_DIR = resolveActiveSlotDir()
 const ACTIVE_SKIN_KEY = 'kimetsu.activeSkinId'
 const MOTION_MODE_KEY = 'kimetsu.motionEnabled'
+const WORKSPACE_BINDINGS_KEY = 'kimetsu.workspaceBindings'
+const AUTO_SWITCH_KEY = 'kimetsu.autoSwitchWorkspace'
 
 const SKINS = [
   {
@@ -132,6 +134,22 @@ const SKINS = [
 
 function toStrictJson(value) {
   return JSON.parse(JSON.stringify(value))
+}
+
+function normalizeWorkspace(ctx) {
+  if (!ctx || typeof ctx !== 'object') return null
+  const displayName = typeof ctx.displayName === 'string' && ctx.displayName.trim()
+    ? ctx.displayName.trim()
+    : (typeof ctx.branch === 'string' && ctx.branch.trim() ? ctx.branch.trim() : '')
+  const key = typeof ctx.workspaceId === 'string' && ctx.workspaceId.trim()
+    ? ctx.workspaceId.trim()
+    : displayName
+  if (!key) return null
+  return {
+    key,
+    displayName: displayName || key,
+    branch: typeof ctx.branch === 'string' ? ctx.branch.trim() : '',
+  }
 }
 
 function pluginKeyFromPath(filePath) {
@@ -290,6 +308,12 @@ async function ensureActiveSlotInstalled(defaultSkin, useMotion) {
 export default async function activate(orca) {
   let activeSkinId = 'kimetsu-giyu-iterm2-mark'
   let motionEnabled = true
+  let autoSwitchWorkspace = true
+  let workspaceBindings = {}
+  let currentWorkspace = null
+  let lastObservedWorkspaceKey = ''
+  let switchDebounceTimer = null
+  let applyChain = Promise.resolve()
 
   try {
     const saved = await orca.storage.get(ACTIVE_SKIN_KEY)
@@ -300,20 +324,63 @@ export default async function activate(orca) {
     if (typeof savedMotion === 'boolean') {
       motionEnabled = savedMotion
     }
+    const savedAuto = await orca.storage.get(AUTO_SWITCH_KEY)
+    if (typeof savedAuto === 'boolean') {
+      autoSwitchWorkspace = savedAuto
+    }
+    const savedBindings = await orca.storage.get(WORKSPACE_BINDINGS_KEY)
+    if (savedBindings && typeof savedBindings === 'object' && !Array.isArray(savedBindings)) {
+      const clean = {}
+      for (const [wsKey, skinVal] of Object.entries(savedBindings)) {
+        if (typeof wsKey === 'string' && typeof skinVal === 'string' && SKINS.some((s) => s.id === skinVal)) {
+          clean[wsKey] = skinVal
+        }
+      }
+      workspaceBindings = clean
+    }
   } catch {
     // ignore storage read failures on first run
+  }
+
+  const refreshCurrentWorkspace = async () => {
+    if (!orca.host.has('workspace.readContext')) return currentWorkspace
+    try {
+      const ctx = await orca.host.call('workspace.readContext')
+      const norm = normalizeWorkspace(ctx)
+      if (norm) currentWorkspace = norm
+    } catch {
+      // ignore if permission not granted or no focused workspace
+    }
+    return currentWorkspace
+  }
+
+  const broadcastState = () => {
+    try {
+      orca.panels.post('kimetsu.state', toStrictJson({
+        activeSkinId,
+        motionEnabled,
+        autoSwitchWorkspace,
+        currentWorkspace,
+        workspaceBindings,
+      }))
+    } catch {
+      // ignore if no panel open
+    }
   }
 
   const updateStatusBar = async () => {
     const current = SKINS.find((s) => s.id === activeSkinId) || SKINS[0]
     const motionBadge = current.hasVideo && motionEnabled ? '✦' : '⚔'
+    const wsNote = currentWorkspace && workspaceBindings[currentWorkspace.key]
+      ? `｜已绑定工作区：${currentWorkspace.displayName}`
+      : ''
     try {
       await orca.host.call('statusBar.update', {
         id: 'kimetsu-skin-pill',
         text: `${motionBadge} ${current.shortName}`,
         icon: 'layers',
         tone: 'accent',
-        tooltip: `当前皮肤：${current.title}（点击打开鬼灭皮肤画廊一键热切换）`,
+        tooltip: `当前皮肤：${current.title}${wsNote}（点击打开鬼灭皮肤画廊一键热切换）`,
         visible: true,
       })
     } catch {
@@ -321,7 +388,7 @@ export default async function activate(orca) {
     }
   }
 
-  const applySkin = async (skinId, useMotion = motionEnabled) => {
+  const runApplySkin = async (skinId, useMotion = motionEnabled) => {
     const skin = SKINS.find((s) => s.id === skinId)
     if (!skin) {
       return { ok: false, message: `未找到皮肤：${skinId}` }
@@ -346,14 +413,7 @@ export default async function activate(orca) {
         // ignore storage errors
       }
       await updateStatusBar()
-      try {
-        orca.panels.post('kimetsu.state', toStrictJson({
-          activeSkinId,
-          motionEnabled,
-        }))
-      } catch {
-        // ignore if no panel open
-      }
+      broadcastState()
 
       const modeTag = skin.hasVideo && motionEnabled ? '（动态刀光已启用）' : '（2.5K 静态壁纸）'
       return toStrictJson({
@@ -371,13 +431,96 @@ export default async function activate(orca) {
     }
   }
 
+  // Serialize hot-swap writes so rapid workspace/card clicks never race each other
+  const applySkin = (skinId, useMotion = motionEnabled) => {
+    const next = applyChain.then(() => runApplySkin(skinId, useMotion))
+    applyChain = next.catch(() => {})
+    return next
+  }
+
+  const bindWorkspaceSkin = async (skinId) => {
+    await refreshCurrentWorkspace()
+    if (!currentWorkspace) {
+      return toStrictJson({ ok: false, message: '当前没有聚焦的工作区，请先打开任意工作区后再绑定' })
+    }
+    const wsKey = currentWorkspace.key
+    const wsName = currentWorkspace.displayName
+
+    if (!skinId) {
+      const next = { ...workspaceBindings }
+      delete next[wsKey]
+      workspaceBindings = next
+      try {
+        await orca.storage.set(WORKSPACE_BINDINGS_KEY, workspaceBindings)
+      } catch {
+        // ignore
+      }
+      await updateStatusBar()
+      broadcastState()
+      return toStrictJson({ ok: true, message: `已取消工作区「${wsName}」的皮肤绑定` })
+    }
+
+    const skin = SKINS.find((s) => s.id === skinId)
+    if (!skin) {
+      return toStrictJson({ ok: false, message: `未找到皮肤：${skinId}` })
+    }
+
+    workspaceBindings = { ...workspaceBindings, [wsKey]: skin.id }
+    try {
+      await orca.storage.set(WORKSPACE_BINDINGS_KEY, workspaceBindings)
+    } catch {
+      // ignore
+    }
+
+    if (activeSkinId !== skin.id) {
+      const applied = await applySkin(skin.id, motionEnabled)
+      if (!applied.ok) return applied
+    } else {
+      await updateStatusBar()
+      broadcastState()
+    }
+
+    return toStrictJson({
+      ok: true,
+      skinId: skin.id,
+      workspace: currentWorkspace,
+      message: `已绑定：工作区「${wsName}」→ ${skin.shortName}（切换工作区时将自动切肤）`,
+    })
+  }
+
   const cycleNextSkin = async () => {
     const idx = SKINS.findIndex((s) => s.id === activeSkinId)
     const next = SKINS[(idx + 1 + SKINS.length) % SKINS.length]
     return await applySkin(next.id, motionEnabled)
   }
 
+  // Listen to workspace focus changes for automatic per-workspace skin switching
+  const wsEvent = orca.events.on('workspace.changed', (payload) => {
+    const norm = normalizeWorkspace(payload?.context)
+    if (!norm) return
+    const changed = norm.key !== lastObservedWorkspaceKey
+    currentWorkspace = norm
+    if (!changed) return
+
+    lastObservedWorkspaceKey = norm.key
+    void updateStatusBar()
+    broadcastState()
+
+    if (!autoSwitchWorkspace) return
+    const targetSkinId = workspaceBindings[norm.key]
+    if (!targetSkinId || targetSkinId === activeSkinId) return
+
+    if (switchDebounceTimer) clearTimeout(switchDebounceTimer)
+    switchDebounceTimer = setTimeout(() => {
+      switchDebounceTimer = null
+      if (currentWorkspace?.key === norm.key && workspaceBindings[norm.key] === targetSkinId && targetSkinId !== activeSkinId) {
+        void applySkin(targetSkinId, motionEnabled)
+      }
+    }, 280)
+  })
+
   const listHandler = orca.panels.handle('kimetsu.list', async () => {
+    await refreshCurrentWorkspace()
     const items = SKINS.map((s) => ({
       id: s.id,
       shortName: s.shortName,
@@ -394,6 +537,9 @@ export default async function activate(orca) {
     return toStrictJson({
       activeSkinId,
       motionEnabled,
+      autoSwitchWorkspace,
+      currentWorkspace,
+      workspaceBindings,
       canApply: true,
       skins: items,
     })
@@ -404,6 +550,28 @@ export default async function activate(orca) {
     const skinId = typeof req.skinId === 'string' ? req.skinId : activeSkinId
     const useMotion = typeof req.motionEnabled === 'boolean' ? req.motionEnabled : motionEnabled
     return await applySkin(skinId, useMotion)
+  })
+
+  const bindHandler = orca.panels.handle('kimetsu.bindWorkspace', async (input) => {
+    const req = input && typeof input === 'object' ? input : {}
+    const skinId = typeof req.skinId === 'string' ? req.skinId : null
+    return await bindWorkspaceSkin(skinId)
+  })
+
+  const autoSwitchHandler = orca.panels.handle('kimetsu.setAutoSwitch', async (input) => {
+    const req = input && typeof input === 'object' ? input : {}
+    autoSwitchWorkspace = typeof req.enabled === 'boolean' ? req.enabled : !autoSwitchWorkspace
+    try {
+      await orca.storage.set(AUTO_SWITCH_KEY, autoSwitchWorkspace)
+    } catch {
+      // ignore
+    }
+    broadcastState()
+    return toStrictJson({
+      ok: true,
+      autoSwitchWorkspace,
+      message: autoSwitchWorkspace ? '已开启：切换工作区时自动换肤' : '已暂停：切换工作区不再自动换肤',
+    })
   })
 
   const toggleMotionHandler = orca.panels.handle('kimetsu.setMotion', async (input) => {
@@ -420,6 +588,7 @@ export default async function activate(orca) {
       return await applySkin(activeSkinId, motionEnabled)
     }
     await updateStatusBar()
+    broadcastState()
     return toStrictJson({ ok: true, motionEnabled, message: motionEnabled ? '已开启动态刀光视频' : '已切换为省电静态壁纸' })
   })
 
@@ -431,6 +600,10 @@ export default async function activate(orca) {
     await cycleNextSkin()
   })
 
+  const bindCmd = orca.commands.register('kimetsu-skins.bind-workspace', async () => {
+    return await bindWorkspaceSkin(activeSkinId)
+  })
+
   const applyGiyuCmd = orca.commands.register('kimetsu-skins.giyu-mark', async () => {
     await applySkin('kimetsu-giyu-iterm2-mark', motionEnabled)
   })
@@ -439,17 +612,24 @@ export default async function activate(orca) {
     await applySkin('kimetsu-tanjiro-dawn', motionEnabled)
   })
 
+  await refreshCurrentWorkspace()
+  if (currentWorkspace) lastObservedWorkspaceKey = currentWorkspace.key
   await updateStatusBar()
   const initialSkin = SKINS.find((s) => s.id === activeSkinId) || SKINS[0]
   void ensureActiveSlotInstalled(initialSkin, motionEnabled)
 
   return {
     dispose() {
+      if (switchDebounceTimer) clearTimeout(switchDebounceTimer)
+      wsEvent.dispose()
       listHandler.dispose()
       applyHandler.dispose()
+      bindHandler.dispose()
+      autoSwitchHandler.dispose()
       toggleMotionHandler.dispose()
       openCmd.dispose()
       nextCmd.dispose()
+      bindCmd.dispose()
       applyGiyuCmd.dispose()
       applyTanjiroCmd.dispose()
     },

@@ -13,7 +13,7 @@
         <div class="ks-crest">灭</div>
         <div>
           <h1 class="ks-title">鬼灭之刃 · 皮肤画廊</h1>
-          <p class="ks-sub">一键同步切换壁纸 · 输入框光效边框 · 终端配色</p>
+          <p class="ks-sub">一键同步切换壁纸 · 动态刀光 · 终端配色</p>
         </div>
       </div>
       <div class="ks-controls">
@@ -24,6 +24,21 @@
       </div>
     </header>
 
+    <section id="wsBar" class="ks-ws-bar">
+      <div class="ks-ws-left">
+        <span class="ks-ws-label">当前工作区</span>
+        <span id="wsName" class="ks-ws-name">检测中...</span>
+        <span id="wsBoundTag" class="ks-ws-bound hidden"></span>
+      </div>
+      <div class="ks-ws-right">
+        <button id="wsUnbindBtn" class="ks-ws-unbind hidden" type="button" title="取消当前工作区的皮肤绑定">解绑</button>
+        <button id="autoSwitchToggle" class="ks-auto-btn active" type="button" title="切换工作区时自动应用已绑定皮肤">
+          <span class="ks-dot"></span>
+          <span id="autoSwitchLabel">切区换肤 开</span>
+        </button>
+      </div>
+    </section>
+
     <div id="toast" class="ks-toast hidden"></div>
 
     <main id="grid" class="ks-grid">
@@ -31,7 +46,7 @@
     </main>
 
     <footer class="ks-footer">
-      <span>推荐在「设置 → 终端 → 背景不透明度」设为 <b>0.68 ~ 0.72</b>：CLI 清晰不刺眼、Chat 呼吸光环通透不发灰。首次在「设置 → 外观 → 主题」选一次 <b>鬼灭 · 画廊联动皮肤</b> 即可全程画廊一键热切。</span>
+      <span>推荐在「设置 → 终端 → 背景不透明度」设为 <b>0.68 ~ 0.72</b>；点卡片右侧 <b>绑本区</b> 后，切换工作区将自动切换对应角色皮肤。</span>
     </footer>
   </div>
   <script src="./panel.js"></script>
