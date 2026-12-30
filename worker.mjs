@@ -163,6 +163,9 @@ function pluginKeyFromPath(filePath) {
 }
 
 function resolveOrcaBin() {
+  const envCli = typeof process.env.ORCA_CLI_COMMAND === 'string' ? process.env.ORCA_CLI_COMMAND.trim() : ''
+  if (envCli && existsSync(envCli)) return envCli
+
   const home = homedir()
   const candidates = process.platform === 'win32'
     ? [join(home, '.orca', 'cli', 'bin', 'orca.cmd'), 'orca']
@@ -182,11 +185,12 @@ function resolveOrcaBin() {
 function execOrca(args) {
   const bin = resolveOrcaBin()
   return new Promise((resolve) => {
+    const existingPath = process.env.PATH || ''
     const env = {
       ...process.env,
       PATH: process.platform === 'win32'
-        ? process.env.PATH || ''
-        : `/Applications/Orca.app/Contents/Resources/bin:/opt/homebrew/bin:/usr/local/bin:${process.env.PATH || ''}`,
+        ? existingPath
+        : `${existingPath}${existingPath ? ':' : ''}/Applications/Orca.app/Contents/Resources/bin:/opt/homebrew/bin:/usr/local/bin`,
     }
     execFile(
       bin,
@@ -302,6 +306,20 @@ async function ensureActiveSlotInstalled(defaultSkin, useMotion) {
     await execOrca(['plugin', 'install', ACTIVE_SLOT_DIR, '--json'])
   } catch {
     // non-fatal; user clicking any card will also bootstrap and install it
+  }
+}
+
+let activeCleanup = null
+
+export async function deactivate() {
+  if (typeof activeCleanup === 'function') {
+    const fn = activeCleanup
+    activeCleanup = null
+    try {
+      fn()
+    } catch {
+      // ignore cleanup failures during worker shutdown
+    }
   }
 }
 
@@ -618,20 +636,26 @@ export default async function activate(orca) {
   const initialSkin = SKINS.find((s) => s.id === activeSkinId) || SKINS[0]
   void ensureActiveSlotInstalled(initialSkin, motionEnabled)
 
+  const cleanup = () => {
+    if (switchDebounceTimer) {
+      clearTimeout(switchDebounceTimer)
+      switchDebounceTimer = null
+    }
+    wsEvent.dispose()
+    listHandler.dispose()
+    applyHandler.dispose()
+    bindHandler.dispose()
+    autoSwitchHandler.dispose()
+    toggleMotionHandler.dispose()
+    openCmd.dispose()
+    nextCmd.dispose()
+    bindCmd.dispose()
+    applyGiyuCmd.dispose()
+    applyTanjiroCmd.dispose()
+  }
+  activeCleanup = cleanup
+
   return {
-    dispose() {
-      if (switchDebounceTimer) clearTimeout(switchDebounceTimer)
-      wsEvent.dispose()
-      listHandler.dispose()
-      applyHandler.dispose()
-      bindHandler.dispose()
-      autoSwitchHandler.dispose()
-      toggleMotionHandler.dispose()
-      openCmd.dispose()
-      nextCmd.dispose()
-      bindCmd.dispose()
-      applyGiyuCmd.dispose()
-      applyTanjiroCmd.dispose()
-    },
+    dispose: cleanup,
   }
 }

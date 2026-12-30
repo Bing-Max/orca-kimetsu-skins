@@ -81,6 +81,12 @@ orca-kimetsu-skins/
 
 ## 更新日志
 
+- **v1.1.1**
+  - 按 Orca 官方 `plugin-authoring.md` 规范完善多项细节：
+    - 面板改用标准 `--orca-*` Frame CSS 变量，实时跟随主题配色切换；
+    - 面板消息订阅升级为官方 `window.orca.plugin.request` / `window.orca.plugin.on`，切换工作区时画廊状态实时同步；
+    - Worker 优先读取官方注入的 `ORCA_CLI_COMMAND` 跨平台解析 CLI，并补齐 `export async function deactivate()` 生命周期钩子；
+    - Manifest 补齐 `$schema`、`author`、`repository`、`homepage` 标准元数据。
 - **v1.1.0**
   - 新增 **按工作区自动绑定皮肤**（`workspace.changed` + 画廊 `绑本区` / `切区换肤 开` 开关）。
   - 全部 6 套 1080p 动态 MP4 升级为 **全屏通栏水平日轮刀光带**，彻底解决宽屏/收起侧栏时左右断边问题。

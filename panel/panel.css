@@ -1,10 +1,10 @@
 :root {
-  --ks-bg: var(--background, #0d1016);
-  --ks-card: var(--card, #151a24);
-  --ks-fg: var(--foreground, #ffffff);
-  --ks-muted: #c2cfe0;
-  --ks-border: var(--border, #283347);
-  --ks-primary: var(--primary, #4dc3ff);
+  --ks-bg: var(--orca-background, #0d1016);
+  --ks-card: var(--orca-card, #151a24);
+  --ks-fg: var(--orca-foreground, #ffffff);
+  --ks-muted: var(--orca-muted-foreground, #c2cfe0);
+  --ks-border: var(--orca-border, #283347);
+  --ks-primary: var(--orca-primary, #4dc3ff);
 }
 
 * {

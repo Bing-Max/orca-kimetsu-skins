@@ -193,6 +193,9 @@
   }
 
   async function requestWorker(name, input) {
+    if (window.orca?.plugin?.request) {
+      return await window.orca.plugin.request(name, input, { timeoutMs: 20000 })
+    }
     if (window.orca?.request) {
       return await window.orca.request(name, input)
     }
@@ -298,19 +301,23 @@
     })
   }
 
-  if (window.orca?.onMessage) {
-    window.orca.onMessage('kimetsu.state', (payload) => {
-      if (payload && typeof payload === 'object') {
-        if (typeof payload.activeSkinId === 'string') state.activeSkinId = payload.activeSkinId
-        if (typeof payload.motionEnabled === 'boolean') state.motionEnabled = payload.motionEnabled
-        if (typeof payload.autoSwitchWorkspace === 'boolean') state.autoSwitchWorkspace = payload.autoSwitchWorkspace
-        if ('currentWorkspace' in payload) state.currentWorkspace = payload.currentWorkspace || null
-        if (payload.workspaceBindings && typeof payload.workspaceBindings === 'object') {
-          state.workspaceBindings = payload.workspaceBindings
-        }
-        render()
+  function handleStatePush(payload) {
+    if (payload && typeof payload === 'object') {
+      if (typeof payload.activeSkinId === 'string') state.activeSkinId = payload.activeSkinId
+      if (typeof payload.motionEnabled === 'boolean') state.motionEnabled = payload.motionEnabled
+      if (typeof payload.autoSwitchWorkspace === 'boolean') state.autoSwitchWorkspace = payload.autoSwitchWorkspace
+      if ('currentWorkspace' in payload) state.currentWorkspace = payload.currentWorkspace || null
+      if (payload.workspaceBindings && typeof payload.workspaceBindings === 'object') {
+        state.workspaceBindings = payload.workspaceBindings
       }
-    })
+      render()
+    }
+  }
+
+  if (window.orca?.plugin?.on) {
+    window.orca.plugin.on('kimetsu.state', handleStatePush)
+  } else if (window.orca?.onMessage) {
+    window.orca.onMessage('kimetsu.state', handleStatePush)
   }
 
   async function init() {
