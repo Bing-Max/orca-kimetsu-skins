@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "icons": {
+    "file": "icons/file.svg",
+    "folder": "icons/folder.svg",
+    "folder-open": "icons/folder-open.svg"
+  },
+  "fileExtensions": {
+    "ts": "icons/code.svg",
+    "tsx": "icons/code.svg",
+    "js": "icons/code.svg",
+    "jsx": "icons/code.svg",
+    "mjs": "icons/code.svg",
+    "py": "icons/code.svg",
+    "go": "icons/code.svg",
+    "rs": "icons/code.svg",
+    "java": "icons/code.svg",
+    "sh": "icons/code.svg",
+    "json": "icons/json.svg",
+    "yaml": "icons/json.svg",
+    "yml": "icons/json.svg",
+    "toml": "icons/json.svg",
+    "md": "icons/md.svg",
+    "mdx": "icons/md.svg"
+  }
+}

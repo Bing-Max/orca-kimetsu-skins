@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>鬼灭之刃 · 换肤画廊</title>
+  <link rel="stylesheet" href="./panel.css" />
+</head>
+<body>
+  <div class="ks-app">
+    <header class="ks-header">
+      <div class="ks-brand">
+        <div class="ks-crest">灭</div>
+        <div>
+          <h1 class="ks-title">鬼灭之刃 · 皮肤画廊</h1>
+          <p class="ks-sub">一键同步切换壁纸 · 输入框光效边框 · 终端配色</p>
+        </div>
+      </div>
+      <div class="ks-controls">
+        <button id="motionToggle" class="ks-motion-btn active" type="button" title="切换动态刀光视频 / 静态壁纸">
+          <span class="ks-dot"></span>
+          <span id="motionLabel">动态刀光</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="toast" class="ks-toast hidden"></div>
+
+    <main id="grid" class="ks-grid">
+      <div class="ks-loading">正在加载鬼灭之刃皮肤...</div>
+    </main>
+
+    <footer class="ks-footer">
+      <span>推荐在「设置 → 终端 → 背景不透明度」设为 <b>0.68 ~ 0.72</b>：CLI 清晰不刺眼、Chat 呼吸光环通透不发灰。首次在「设置 → 外观 → 主题」选一次 <b>鬼灭 · 画廊联动皮肤</b> 即可全程画廊一键热切。</span>
+    </footer>
+  </div>
+  <script src="./panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+{
+  "manifestVersion": 2,
+  "id": "kimetsu-dream-skins",
+  "name": "鬼灭之刃 · Dream Skins for Orca",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "Demon Slayer (鬼灭之刃) 2.5K wallpapers & 1080p seamless looping katana-aura video skins for Orca with a 1-click sidebar gallery, status bar switcher, high-contrast Chat/Terminal themes, and breathing-style file icons.",
+  "icon": "images/icon.png",
+  "cover": {
+    "path": "images/cover.jpg",
+    "alt": "Kimetsu Dream Skins for Orca: Zenitsu Thunder Breathing dynamic wallpaper, glowing composer aura, and 1-click skin gallery sidebar"
+  },
+  "screenshots": [
+    {
+      "path": "images/showcase-chat-cli.jpg",
+      "alt": "Side-by-side preview of Chat mode (Giyu Water Breathing) and Terminal mode (Tanjiro Sun Breathing) with high-contrast typography",
+      "caption": "Chat 与 Terminal 双模式统一影调与高对比度排版预览",
+      "theme": "dark"
+    },
+    {
+      "path": "images/showcase-all-skins.jpg",
+      "alt": "All 6 Demon Slayer 2.5K wallpapers and 1080p looping katana MP4 skins with matching terminal color palettes",
+      "caption": "全套 6 款 2.5K + 1080p 动态日轮刀光呼吸皮肤一览",
+      "theme": "dark"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "worker.mjs",
+  "capabilities": [
+    { "kind": "storage:own" }
+  ],
+  "contributes": {
+    "panels": [
+      {
+        "id": "kimetsu-gallery",
+        "title": "鬼灭皮肤",
+        "icon": "layers",
+        "entry": "panel/index.html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "kimetsu-skins.open",
+        "title": "鬼灭皮肤: 打开换肤画廊",
+        "when": "global"
+      },
+      {
+        "id": "kimetsu-skins.next",
+        "title": "鬼灭皮肤: 一键切换下一套皮肤",
+        "when": "global"
+      },
+      {
+        "id": "kimetsu-skins.giyu-mark",
+        "title": "鬼灭皮肤: 切换到 富冈义勇·斑纹觉醒 (动态刀光)",
+        "when": "global"
+      },
+      {
+        "id": "kimetsu-skins.tanjiro-dawn",
+        "title": "鬼灭皮肤: 切换到 灶门炭治郎·晨焰山河 (动态火之神)",
+        "when": "global"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "kimetsu-skin-pill",
+        "alignment": "left",
+        "text": "✦ 鬼灭皮肤",
+        "icon": "layers",
+        "tone": "accent",
+        "tooltip": "点击打开鬼灭之刃皮肤画廊，一键热切换壁纸、动态刀光与终端配色",
+        "command": "kimetsu-skins.open"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "kimetsu-icons",
+        "title": "鬼灭之刃 · 呼吸图标",
+        "path": "icons/theme.json"
+      }
+    ]
+  }
+}
